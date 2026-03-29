@@ -1,0 +1,577 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Una carta para ti</title>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;1,300;1,400&family=Cinzel:wght@300;400&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+  :root {
+    --gold: #e8c97a;
+    --gold-dim: rgba(232, 201, 122, 0.4);
+    --white: #f5f0ff;
+    --ink: #e8e0f5;
+    --deep: #0a0612;
+    --violet: #2d1b5e;
+    --glow: rgba(180, 130, 255, 0.15);
+  }
+
+  html, body {
+    height: 100%;
+    background: var(--deep);
+    overflow-x: hidden;
+    cursor: default;
+  }
+
+  /* ── CANVAS STARS ── */
+  #starfield {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+  }
+
+  /* ── NEBULA LAYERS ── */
+  .nebula {
+    position: fixed;
+    inset: 0;
+    z-index: 1;
+    pointer-events: none;
+  }
+  .nebula::before {
+    content: '';
+    position: absolute;
+    width: 80vw; height: 80vw;
+    top: -20vw; left: -20vw;
+    background: radial-gradient(ellipse, rgba(100,40,180,0.18) 0%, transparent 70%);
+    animation: drift1 18s ease-in-out infinite alternate;
+  }
+  .nebula::after {
+    content: '';
+    position: absolute;
+    width: 60vw; height: 60vw;
+    bottom: -10vw; right: -10vw;
+    background: radial-gradient(ellipse, rgba(200,80,120,0.12) 0%, transparent 70%);
+    animation: drift2 22s ease-in-out infinite alternate;
+  }
+  @keyframes drift1 { from { transform: translate(0,0) scale(1); } to { transform: translate(6vw, 4vw) scale(1.1); } }
+  @keyframes drift2 { from { transform: translate(0,0) scale(1); } to { transform: translate(-5vw, -6vw) scale(1.15); } }
+
+  /* ── MOON ── */
+  .moon {
+    position: fixed;
+    top: 6vh; right: 8vw;
+    width: 90px; height: 90px;
+    z-index: 2;
+    pointer-events: none;
+  }
+  .moon-circle {
+    width: 90px; height: 90px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 35%, #fffbe8, #e8c97a 50%, #b8933a 100%);
+    box-shadow: 0 0 40px rgba(232,201,122,0.5), 0 0 80px rgba(232,201,122,0.2);
+    animation: moonpulse 6s ease-in-out infinite;
+  }
+  @keyframes moonpulse {
+    0%,100% { box-shadow: 0 0 40px rgba(232,201,122,0.5), 0 0 80px rgba(232,201,122,0.2); }
+    50%      { box-shadow: 0 0 60px rgba(232,201,122,0.7), 0 0 120px rgba(232,201,122,0.3); }
+  }
+
+  /* ── SHOOTING STARS ── */
+  .shoot {
+    position: fixed;
+    top: 0; left: 0;
+    width: 2px; height: 2px;
+    border-radius: 50%;
+    background: white;
+    z-index: 2;
+    pointer-events: none;
+    opacity: 0;
+  }
+
+  /* ── FLOATING PARTICLES ── */
+  .particle {
+    position: fixed;
+    width: 3px; height: 3px;
+    border-radius: 50%;
+    background: var(--gold);
+    opacity: 0;
+    z-index: 2;
+    pointer-events: none;
+    animation: float-up linear infinite;
+  }
+  @keyframes float-up {
+    0%   { transform: translateY(100vh) scale(0); opacity: 0; }
+    10%  { opacity: 0.6; }
+    90%  { opacity: 0.3; }
+    100% { transform: translateY(-10vh) scale(1.5); opacity: 0; }
+  }
+
+  /* ── SCROLL WRAPPER ── */
+  .scroll-wrap {
+    position: relative;
+    z-index: 10;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 8vh 2rem 10vh;
+  }
+
+  /* ── LETTER CONTAINER ── */
+  .letter {
+    width: 100%;
+    max-width: 680px;
+    background: rgba(15, 8, 35, 0.72);
+    border: 1px solid rgba(232, 201, 122, 0.25);
+    border-radius: 2px;
+    padding: 4rem 4rem 3.5rem;
+    backdrop-filter: blur(18px);
+    box-shadow:
+      0 0 80px rgba(130,60,220,0.15),
+      inset 0 0 60px rgba(100,40,180,0.08);
+    position: relative;
+    opacity: 0;
+    transform: translateY(30px);
+    animation: reveal 1.8s ease forwards 0.5s;
+  }
+  @keyframes reveal {
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  /* corner ornaments */
+  .letter::before, .letter::after {
+    content: '✦';
+    position: absolute;
+    color: var(--gold-dim);
+    font-size: 18px;
+  }
+  .letter::before { top: 16px; left: 20px; }
+  .letter::after  { bottom: 16px; right: 20px; }
+
+  .corner-tr, .corner-bl {
+    position: absolute;
+    color: var(--gold-dim);
+    font-size: 18px;
+  }
+  .corner-tr { top: 16px; right: 20px; }
+  .corner-bl { bottom: 16px; left: 20px; }
+
+  /* ── HEADER ── */
+  .header {
+    text-align: center;
+    margin-bottom: 2.5rem;
+    opacity: 0;
+    animation: fadeup 1.2s ease forwards 1.2s;
+  }
+  .header .date {
+    font-family: 'Cinzel', serif;
+    font-size: 10px;
+    letter-spacing: 4px;
+    color: var(--gold);
+    text-transform: uppercase;
+    opacity: 0.7;
+    margin-bottom: 1.2rem;
+  }
+  .header h1 {
+    font-family: 'Cormorant Garamond', serif;
+    font-size: clamp(2rem, 6vw, 3.2rem);
+    font-weight: 300;
+    font-style: italic;
+    color: var(--white);
+    line-height: 1.2;
+    letter-spacing: 1px;
+  }
+  .header h1 span {
+    color: var(--gold);
+  }
+  .divider {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-top: 1.5rem;
+    justify-content: center;
+  }
+  .divider-line {
+    flex: 1;
+    max-width: 80px;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, rgba(232,201,122,0.5));
+  }
+  .divider-line.r { background: linear-gradient(270deg, transparent, rgba(232,201,122,0.5)); }
+  .divider-star { color: var(--gold); font-size: 14px; }
+
+  /* ── BODY TEXT ── */
+  .salute {
+    font-family: 'Cormorant Garamond', serif;
+    font-size: 1.25rem;
+    font-weight: 400;
+    color: var(--gold);
+    margin-bottom: 1.6rem;
+    opacity: 0;
+    animation: fadeup 1s ease forwards 1.6s;
+  }
+
+  .body-text {
+    font-family: 'Cormorant Garamond', serif;
+    font-size: clamp(1.05rem, 2.5vw, 1.2rem);
+    font-weight: 300;
+    color: var(--ink);
+    line-height: 2;
+    letter-spacing: 0.3px;
+  }
+
+  .stanza {
+    opacity: 0;
+    transform: translateY(16px);
+    animation: fadeup 1s ease forwards;
+    margin-bottom: 1.8rem;
+  }
+  .stanza:nth-child(1) { animation-delay: 2s; }
+  .stanza:nth-child(2) { animation-delay: 2.5s; }
+  .stanza:nth-child(3) { animation-delay: 3s; }
+  .stanza:nth-child(4) { animation-delay: 3.5s; }
+  .stanza:nth-child(5) { animation-delay: 4s; }
+
+  em.gold { color: var(--gold); font-style: italic; }
+
+  /* ── SIGNATURE ── */
+  .signature {
+    margin-top: 2.5rem;
+    text-align: right;
+    opacity: 0;
+    animation: fadeup 1s ease forwards 4.8s;
+  }
+  .signature p {
+    font-family: 'Cormorant Garamond', serif;
+    font-size: 1rem;
+    color: rgba(232,224,245,0.6);
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    font-style: italic;
+    margin-bottom: 0.5rem;
+  }
+  .signature .name {
+    font-family: 'Cormorant Garamond', serif;
+    font-size: 2rem;
+    font-weight: 300;
+    font-style: italic;
+    color: var(--gold);
+    letter-spacing: 1px;
+  }
+
+  /* ── MUSIC PLAYER ── */
+  .player {
+    position: fixed;
+    bottom: 28px;
+    right: 28px;
+    z-index: 100;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    background: rgba(15, 8, 35, 0.85);
+    border: 1px solid rgba(232,201,122,0.3);
+    border-radius: 50px;
+    padding: 10px 18px 10px 10px;
+    backdrop-filter: blur(20px);
+    box-shadow: 0 4px 30px rgba(0,0,0,0.4);
+    opacity: 0;
+    animation: fadeup 1s ease forwards 5.5s;
+  }
+  .play-btn {
+    width: 38px; height: 38px;
+    border-radius: 50%;
+    border: 1px solid rgba(232,201,122,0.5);
+    background: rgba(232,201,122,0.1);
+    color: var(--gold);
+    font-size: 14px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: background 0.3s, transform 0.2s;
+    flex-shrink: 0;
+  }
+  .play-btn:hover { background: rgba(232,201,122,0.2); transform: scale(1.08); }
+  .player-info { display: flex; flex-direction: column; }
+  .player-title {
+    font-family: 'Cinzel', serif;
+    font-size: 10px;
+    letter-spacing: 2px;
+    color: var(--gold);
+    text-transform: uppercase;
+  }
+  .player-sub {
+    font-family: 'Cormorant Garamond', serif;
+    font-size: 12px;
+    color: rgba(232,224,245,0.5);
+    font-style: italic;
+  }
+  .bars {
+    display: flex;
+    align-items: flex-end;
+    gap: 2px;
+    height: 16px;
+  }
+  .bar {
+    width: 3px;
+    border-radius: 2px;
+    background: var(--gold);
+    opacity: 0.7;
+    animation: pulse-bar 1.2s ease-in-out infinite;
+  }
+  .bar:nth-child(1) { height: 6px;  animation-delay: 0s; }
+  .bar:nth-child(2) { height: 12px; animation-delay: 0.2s; }
+  .bar:nth-child(3) { height: 9px;  animation-delay: 0.4s; }
+  .bar:nth-child(4) { height: 14px; animation-delay: 0.1s; }
+  .bar:nth-child(5) { height: 7px;  animation-delay: 0.3s; }
+  @keyframes pulse-bar {
+    0%,100% { transform: scaleY(1); }
+    50%      { transform: scaleY(0.3); }
+  }
+  .bars.paused .bar { animation-play-state: paused; }
+
+  @keyframes fadeup {
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  /* ── RESPONSIVE ── */
+  @media (max-width: 560px) {
+    .letter { padding: 2.5rem 1.8rem 2.5rem; }
+    .player { bottom: 16px; right: 16px; }
+  }
+</style>
+</head>
+<body>
+
+<canvas id="starfield"></canvas>
+<div class="nebula"></div>
+<div class="moon"><div class="moon-circle"></div></div>
+
+<!-- Particles -->
+<div id="particles"></div>
+
+<!-- Shooting stars -->
+<div class="shoot" id="s1"></div>
+<div class="shoot" id="s2"></div>
+
+<!-- MUSIC -->
+<audio id="bgMusic" loop>
+  <source src="https://www.bensound.com/bensound-music/bensound-slowmotion.mp3" type="audio/mpeg">
+</audio>
+
+<div class="scroll-wrap">
+  <div class="letter">
+    <span class="corner-tr">✦</span>
+    <span class="corner-bl">✦</span>
+
+    <div class="header">
+      <div class="date" id="fecha"></div>
+      <h1>Para ti,<br>que eres mi <span>universo</span></h1>
+      <div class="divider">
+        <div class="divider-line"></div>
+        <span class="divider-star">✦</span>
+        <div class="divider-line r"></div>
+      </div>
+    </div>
+
+    <p class="salute">Mi amor,</p>
+
+    <div class="body-text">
+      <div class="stanza">
+        Hay noches en que miro el cielo y me pregunto
+        qué fuerza invisible mueve las estrellas.
+        Entonces te recuerdo, y lo entiendo todo:
+        <em class="gold">eres tú. Siempre has sido tú.</em>
+      </div>
+
+      <div class="stanza">
+        En cada constelación que trazo con los ojos
+        encuentro la curva de tu sonrisa,
+        en la luz de la luna, tu mirada,
+        en el silencio del cosmos, <em class="gold">tu voz</em>.
+      </div>
+
+      <div class="stanza">
+        No sé cuántas estrellas hay en este universo,
+        pero sé que ninguna brilla como tú.
+        Tú eres la que ilumina mis noches más oscuras,
+        la que hace que cada amanecer valga la pena.
+      </div>
+
+      <div class="stanza">
+        Quiero que sepas que en este viaje infinito
+        que llamamos vida, no quiero otro compañero.
+        Eres mi punto de partida y mi destino,
+        <em class="gold">mi hogar entre las galaxias</em>.
+      </div>
+
+      <div class="stanza">
+        Así que esta noche, bajo la misma luna que nos une,
+        quiero decirte lo que el tiempo nunca borrará:
+        <em class="gold">Te amo. Hoy, mañana y en cada vida que exista.</em>
+      </div>
+    </div>
+
+    <div class="signature">
+      <p>con todo mi amor,</p>
+      <div class="name">Tuyo para siempre ✦</div>
+    </div>
+  </div>
+</div>
+
+<!-- PLAYER -->
+<div class="player" id="player">
+  <button class="play-btn" id="playBtn" onclick="toggleMusic()" title="Reproducir música">▶</button>
+  <div class="player-info">
+    <span class="player-title">Música de fondo</span>
+    <span class="player-sub">Slow Motion — Bensound</span>
+  </div>
+  <div class="bars paused" id="bars">
+    <div class="bar"></div>
+    <div class="bar"></div>
+    <div class="bar"></div>
+    <div class="bar"></div>
+    <div class="bar"></div>
+  </div>
+</div>
+
+<script>
+/* ── DATE ── */
+const months = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+const now = new Date();
+document.getElementById('fecha').textContent =
+  now.getDate() + ' de ' + months[now.getMonth()] + ', ' + now.getFullYear();
+
+/* ── STARFIELD ── */
+const canvas = document.getElementById('starfield');
+const ctx = canvas.getContext('2d');
+let stars = [];
+
+function resize() {
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight;
+  initStars();
+}
+
+function initStars() {
+  stars = [];
+  const count = Math.floor((canvas.width * canvas.height) / 4000);
+  for (let i = 0; i < count; i++) {
+    stars.push({
+      x: Math.random() * canvas.width,
+      y: Math.random() * canvas.height,
+      r: Math.random() * 1.5 + 0.2,
+      alpha: Math.random() * 0.8 + 0.2,
+      speed: Math.random() * 0.4 + 0.1,
+      dir: Math.random() > 0.5 ? 1 : -1
+    });
+  }
+}
+
+function drawStars(t) {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  stars.forEach(s => {
+    s.alpha += Math.sin(t * 0.001 * s.speed) * 0.004 * s.dir;
+    s.alpha = Math.max(0.1, Math.min(1, s.alpha));
+    ctx.beginPath();
+    ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+    ctx.fillStyle = `rgba(255,255,255,${s.alpha})`;
+    ctx.fill();
+  });
+  requestAnimationFrame(drawStars);
+}
+
+window.addEventListener('resize', resize);
+resize();
+requestAnimationFrame(drawStars);
+
+/* ── FLOATING PARTICLES ── */
+const container = document.getElementById('particles');
+for (let i = 0; i < 18; i++) {
+  const p = document.createElement('div');
+  p.className = 'particle';
+  p.style.left = Math.random() * 100 + 'vw';
+  p.style.animationDuration = (12 + Math.random() * 16) + 's';
+  p.style.animationDelay = (Math.random() * 14) + 's';
+  p.style.width = p.style.height = (Math.random() * 3 + 1) + 'px';
+  p.style.opacity = '0';
+  container.appendChild(p);
+}
+
+/* ── SHOOTING STARS ── */
+function shootStar() {
+  const el = document.createElement('div');
+  el.style.cssText = `
+    position:fixed; z-index:3; pointer-events:none;
+    width:1px; height:1px; border-radius:50%; background:white;
+    top:${Math.random()*40}vh;
+    left:${Math.random()*60+10}vw;
+    opacity:0;
+  `;
+  document.body.appendChild(el);
+  const angle = 30 + Math.random() * 20;
+  const dist = 200 + Math.random() * 200;
+  const dx = Math.cos(angle * Math.PI/180) * dist;
+  const dy = Math.sin(angle * Math.PI/180) * dist;
+  let start = null;
+  const dur = 600 + Math.random() * 400;
+  function anim(ts) {
+    if (!start) start = ts;
+    const p = (ts - start) / dur;
+    if (p >= 1) { el.remove(); return; }
+    const ease = p < 0.1 ? p/0.1 : 1 - (p - 0.1)/0.9;
+    el.style.opacity = ease * 0.9;
+    el.style.width = (p * 80 + 1) + 'px';
+    el.style.transform = `translate(${dx*p}px, ${dy*p}px) rotate(${angle}deg)`;
+    el.style.background = `linear-gradient(90deg, white, transparent)`;
+    requestAnimationFrame(anim);
+  }
+  requestAnimationFrame(anim);
+  setTimeout(shootStar, 4000 + Math.random() * 6000);
+}
+setTimeout(shootStar, 2500);
+
+/* ── MUSIC ── */
+const audio = document.getElementById('bgMusic');
+const playBtn = document.getElementById('playBtn');
+const bars = document.getElementById('bars');
+let playing = false;
+
+function toggleMusic() {
+  if (playing) {
+    audio.pause();
+    playBtn.textContent = '▶';
+    bars.classList.add('paused');
+  } else {
+    audio.play().catch(() => {});
+    playBtn.textContent = '⏸';
+    bars.classList.remove('paused');
+  }
+  playing = !playing;
+}
+
+/* ── CURSOR SPARKLES ── */
+document.addEventListener('mousemove', e => {
+  if (Math.random() > 0.85) {
+    const dot = document.createElement('div');
+    dot.style.cssText = `
+      position:fixed; z-index:50; pointer-events:none;
+      left:${e.clientX}px; top:${e.clientY}px;
+      width:4px; height:4px; border-radius:50%;
+      background:rgba(232,201,122,0.7);
+      transform:translate(-50%,-50%);
+      transition: all 0.6s ease;
+    `;
+    document.body.appendChild(dot);
+    requestAnimationFrame(() => {
+      dot.style.opacity = '0';
+      dot.style.transform = `translate(${-8+Math.random()*16}px, ${-20+Math.random()*10}px) scale(0)`;
+    });
+    setTimeout(() => dot.remove(), 700);
+  }
+});
+</script>
+</body>
+</html>
